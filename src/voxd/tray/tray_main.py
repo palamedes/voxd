@@ -134,8 +134,12 @@ class VoxdTrayApp(QObject):
         self.set_status("Recording")
         self.thread = CoreProcessThread(self.cfg, self.logger)
         self.thread.status_changed.connect(self.set_status, Qt.ConnectionType.QueuedConnection)
+        self.thread.notice.connect(self._show_notice, Qt.ConnectionType.QueuedConnection)
         self.thread.finished.connect(self.on_transcript_ready)
         self.thread.start()
+
+    def _show_notice(self, msg):
+        self.tray.showMessage("VOXD", msg, QSystemTrayIcon.MessageIcon.Information, 5000)
 
     def on_transcript_ready(self, tscript):
         if tscript:

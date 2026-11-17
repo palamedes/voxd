@@ -15,7 +15,8 @@ from voxd.utils.languages import search_languages, code_to_name, normalize_lang_
 class CoreProcessThread(QThread):
     finished = pyqtSignal(str)
     status_changed = pyqtSignal(str)
-    
+    notice = pyqtSignal(str)  # user-facing message, e.g. a discarded recording
+
     def __init__(self, cfg, logger):
         super().__init__()
         self.cfg = cfg
@@ -26,10 +27,10 @@ class CoreProcessThread(QThread):
         self.should_stop = True
 
     def run(self):
-        from voxd.core.recorder import AudioRecorder
+        from voxd.core.recorder import AudioRecorder, max_record_seconds
         from voxd.core.typer import SimulatedTyper
         from voxd.core.clipboard import ClipboardManager
-        from time import time
+        from time import time, monotonic
         from datetime import datetime
         import psutil
 
@@ -60,11 +61,28 @@ class CoreProcessThread(QThread):
         clipboard = ClipboardManager()
 
         # ── Recording ---------------------------------------------------
+        max_rec_s = max_record_seconds(self.cfg)
         rec_start_dt = datetime.now()
         recorder.start_recording()
+        rec_t0 = monotonic()
+        timed_out = False
         while not self.should_stop:
+            if max_rec_s is not None and monotonic() - rec_t0 >= max_rec_s:
+                timed_out = True
+                break
             self.msleep(100)
         rec_end_dt = datetime.now()
+
+        # A recording this long was most likely triggered by accident: drop it
+        # instead of transcribing (and typing) minutes of background audio.
+        if timed_out:
+            recorder.stop_recording(preserve=False)
+            recorder.cleanup_temp()
+            msg = f"Recording discarded: it hit the {max_rec_s:g}-second limit."
+            print(f"[core] {msg}")
+            self.notice.emit(msg)
+            self.finished.emit("")
+            return
 
         self.status_changed.emit("Transcribing")
         rec_path = recorder.stop_recording(preserve=False)

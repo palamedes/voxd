@@ -27,6 +27,7 @@ DEFAULT_CONFIG = {
     # Recording behavior
     "record_chunked": True,
     "record_chunk_seconds": 300,
+    "record_max_seconds": 120,  # auto-stop & discard longer recordings (0 = no limit)
     # Audio preprocessing
     "audio_preproc_enabled": True,
     "audio_peak_dbfs": -3.0,

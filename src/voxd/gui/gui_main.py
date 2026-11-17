@@ -610,8 +610,13 @@ Create a global <b>HOTKEY</b> shortcut in your system (e.g. <b>Super+Z</b>) that
         self.clipboard_notice.setText("")
         self.runner_thread = CoreProcessThread(self.cfg, self.logger)
         self.runner_thread.status_changed.connect(self.set_status)
+        self.runner_thread.notice.connect(self._show_notice)
         self.runner_thread.finished.connect(self.on_transcript_ready)
         self.runner_thread.start()
+
+    def _show_notice(self, msg):
+        self.clipboard_notice.setText(msg)
+        self.tray.showMessage("VOXD", msg, QSystemTrayIcon.MessageIcon.Information, 5000)
 
     def on_transcript_ready(self, tscript):
         if tscript:

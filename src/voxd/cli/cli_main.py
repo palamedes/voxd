@@ -14,6 +14,7 @@ from voxd.core.logger import SessionLogger
 from voxd.core.transcriber import WhisperTranscriber  # type: ignore
 from voxd.core.aipp import get_final_text
 from voxd.utils.core_runner import AudioRecorder, ClipboardManager, SimulatedTyper
+from voxd.core.recorder import max_record_seconds
 from voxd.utils.ipc_server import start_ipc_server
 from voxd.utils.libw import verbo, verr, YELLOW, RED, RESET, ORANGE
 import shutil
@@ -126,6 +127,8 @@ def cli_main(cfg: AppConfig, logger: SessionLogger, args: argparse.Namespace):
             clipboard = ClipboardManager()
             typer = SimulatedTyper(delay=cfg.typing_delay, start_delay=cfg.typing_start_delay)
 
+            max_rec_s = max_record_seconds(cfg)
+
             try:
                 while True:
                     verbo("\n[cli] Awaiting hotkey to start recording...")
@@ -135,7 +138,12 @@ def cli_main(cfg: AppConfig, logger: SessionLogger, args: argparse.Namespace):
                     recorder.start_recording()
                     print("Recording...")
                     hotkey_event.clear()
-                    hotkey_event.wait()
+                    if not hotkey_event.wait(timeout=max_rec_s):
+                        # No stop hotkey within the limit: most likely an accidental trigger.
+                        recorder.stop_recording(preserve=False)
+                        recorder.cleanup_temp()
+                        print(f"[cli] Recording discarded: it hit the {max_rec_s:g}-second limit.")
+                        continue
                     verbo("[cli] Hotkey received: stopping recording.")
 
                     rec_path = recorder.stop_recording(preserve=preserve)
@@ -280,6 +288,7 @@ def main():
             )
             clipboard = ClipboardManager()
             typer = SimulatedTyper(delay=cfg.typing_delay, start_delay=cfg.typing_start_delay)
+            max_rec_s = max_record_seconds(cfg)
             try:
                 while True:
                     verbo("\n[cli] Awaiting hotkey to start recording...")
@@ -288,7 +297,12 @@ def main():
                     recorder.start_recording()
                     print("Recording...")
                     hotkey_event.clear()
-                    hotkey_event.wait()
+                    if not hotkey_event.wait(timeout=max_rec_s):
+                        # No stop hotkey within the limit: most likely an accidental trigger.
+                        recorder.stop_recording(preserve=False)
+                        recorder.cleanup_temp()
+                        print(f"[cli] Recording discarded: it hit the {max_rec_s:g}-second limit.")
+                        continue
                     verbo("[cli] Hotkey received: stopping recording.")
                     rec_path = recorder.stop_recording(preserve=preserve)
                     tscript, _ = transcriber.transcribe(rec_path)

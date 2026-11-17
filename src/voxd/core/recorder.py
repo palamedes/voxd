@@ -7,6 +7,19 @@ import tempfile
 from voxd.utils.libw import verbo, verr
 
 
+def max_record_seconds(cfg) -> float | None:
+    """Recording time limit from *cfg* (``record_max_seconds``), or None for no limit.
+
+    A recording that reaches the limit is treated as an accidental trigger and
+    discarded by the callers rather than transcribed.
+    """
+    try:
+        limit = float(cfg.data.get("record_max_seconds", 120) or 0)
+    except (TypeError, ValueError):
+        limit = 120.0
+    return limit if limit > 0 else None
+
+
 class AudioRecorder:
     def __init__(self, samplerate=16000, channels=1, *, record_chunked: bool | None = None, chunk_seconds: int | None = None):
         from voxd.core.config import AppConfig

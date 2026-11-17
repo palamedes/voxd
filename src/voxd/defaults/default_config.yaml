@@ -11,6 +11,7 @@ verbosity: false
 autostart: false
 record_chunked: true
 record_chunk_seconds: 300
+record_max_seconds: 120  # auto-stop & discard recordings longer than this, e.g. an accidental trigger (0 = no limit)
 audio_preproc_enabled: true
 audio_peak_dbfs: -3.0
 audio_clip_warn_threshold: 0.01
