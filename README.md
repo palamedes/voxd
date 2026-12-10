@@ -1,3 +1,12 @@
+> [!NOTE]
+> **This is my personal fork of [jakovius/voxd](https://github.com/jakovius/voxd).** I forked it to add a few things I wanted for my own use:
+> - **Custom vocabulary:** list the names and terms Whisper keeps getting wrong, plus how it mishears them, and they're corrected automatically.
+> - **Recording time limit:** a recording left running by accident is stopped and thrown away instead of being typed out.
+> - **Click to record:** left-click the tray icon to start and stop recording.
+> - **Fixes:** works with Python 3.14, no crash when two recordings overlap, and the mic is set to 100% at startup instead of 45%.
+>
+> Everything else is the original VOXD, and all credit for it goes to its author.
+
 # VOXD - Voice-Type / dictation app for Linux 🗣️⌨️
 <div align="center">
   <img src="src/voxd/assets/voxd-1.png" alt="VOXD logo" width="128" />
