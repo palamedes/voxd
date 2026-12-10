@@ -11,6 +11,9 @@ def test_main_routes_cli(monkeypatch):
     import importlib
     import voxd.__main__ as main_mod
     importlib.reload(main_mod)  # ensure fresh parse
+    # Startup sets the system's default mic volume (mic_autoset_*); a test
+    # must not change the real mic of whoever runs it.
+    monkeypatch.setattr(main_mod, "_mic_autoset_if_enabled", lambda cfg: None)
     main_mod.main()
     assert called["cli"] is True
 
