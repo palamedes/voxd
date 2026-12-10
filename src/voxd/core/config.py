@@ -37,7 +37,7 @@ DEFAULT_CONFIG = {
     "audio_input_device": "",
     # Mic autoset (best-effort; uses wpctl/pactl/amixer if present)
     "mic_autoset_enabled": True,
-    "mic_autoset_level": 0.45,
+    "mic_autoset_level": 1.0,
     "whisper_binary": "whisper.cpp/build/bin/whisper-cli",
     "whisper_model_path": "whisper.cpp/models/ggml-base.en.bin",
     "language": "en",

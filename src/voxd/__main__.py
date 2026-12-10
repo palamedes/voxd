@@ -49,9 +49,9 @@ def _mic_autoset_if_enabled(cfg):
             log("autoset disabled; skipping")
             return
         try:
-            level = float(cfg.data.get("mic_autoset_level", 0.40))
+            level = float(cfg.data.get("mic_autoset_level", 1.0))
         except Exception:
-            level = 0.40
+            level = 1.0
         level = max(0.0, min(1.0, level))
         log(f"autoset enabled; target level={level:.2f}")
 
