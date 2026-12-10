@@ -1,6 +1,7 @@
 import os
 import sys
 import importlib
+import tempfile
 from pathlib import Path
 import pytest
 
@@ -18,6 +19,13 @@ def isolate_xdg_dirs(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     # Run Qt headless for any accidental GUI imports
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    # The recorder writes fixed names (chunk_0001.wav, last_recording.wav)
+    # under tempfile.gettempdir()/voxd_temp. Left pointing at the real /tmp, a
+    # test run overwrites and deletes the files of a recording voxd is making
+    # at that moment, which then fails when it is stopped.
+    tmp_root = tmp_path / "tmp"
+    tmp_root.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_root))
 
     # Reload modules that compute paths at import-time so they pick up XDG_* envs
     if "voxd.paths" in sys.modules:
