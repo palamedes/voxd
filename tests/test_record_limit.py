@@ -88,3 +88,22 @@ def test_recording_stopped_in_time_is_transcribed(monkeypatch):
     assert len(transcribe_calls) == 1
     assert ("status", "Transcribing") in events
     assert not [e for e in events if e[0] == "notice"]
+
+
+def test_recording_error_is_reported_instead_of_crashing(monkeypatch):
+    # An exception escaping QThread.run() makes PyQt abort the process, which
+    # took the whole tray down when a recording's audio went missing.
+    thread, transcribe_calls, events = _make_thread(monkeypatch, limit=60)
+
+    def lost_audio(self, preserve=False):
+        raise FileNotFoundError("chunk_0001.wav")
+
+    monkeypatch.setattr("voxd.core.recorder.AudioRecorder.stop_recording", lost_audio)
+    thread.stop_recording()
+
+    thread.run()  # must not raise
+
+    assert transcribe_calls == []
+    assert events[-1] == ("finished", "")
+    notices = [m for kind, m in events if kind == "notice"]
+    assert notices and "Recording failed" in notices[0]

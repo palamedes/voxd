@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import (  # type: ignore
     QTextEdit, QDialogButtonBox, QRadioButton, QGridLayout, QLayout,
     QWidget
 )
+import traceback
 import yaml
 from voxd.core.aipp import get_final_text
 from voxd.core.model_manager import show_model_manager
@@ -27,6 +28,17 @@ class CoreProcessThread(QThread):
         self.should_stop = True
 
     def run(self):
+        # An exception escaping QThread.run() makes PyQt abort the whole
+        # process, taking the tray or GUI down with it. Report the failure and
+        # return the app to idle instead.
+        try:
+            self._run()
+        except Exception as e:
+            traceback.print_exc()
+            self.notice.emit(f"Recording failed: {e}")
+            self.finished.emit("")
+
+    def _run(self):
         from voxd.core.recorder import AudioRecorder, max_record_seconds
         from voxd.core.typer import SimulatedTyper
         from voxd.core.clipboard import ClipboardManager

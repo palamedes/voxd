@@ -3,6 +3,7 @@ import numpy as np
 import wave
 from datetime import datetime
 from pathlib import Path
+import shutil
 import tempfile
 from voxd.utils.libw import verbo, verr
 
@@ -39,6 +40,9 @@ class AudioRecorder:
         self._chunk_written_frames = 0
         self._chunk_target_frames = self.chunk_seconds * self.fs
         self._chunk_paths: list[Path] = []
+        # Each recording writes its chunks to its own folder under temp_dir,
+        # so overlapping recordings never touch each other's files.
+        self._chunk_dir = None
 
     def _timestamped_filename(self):
         dt = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -52,6 +56,8 @@ class AudioRecorder:
         self._chunk_index = 0
         self._chunk_written_frames = 0
         if self.record_chunked:
+            self.temp_dir.mkdir(parents=True, exist_ok=True)
+            self._chunk_dir = Path(tempfile.mkdtemp(prefix="chunks_", dir=self.temp_dir))
             self._open_new_chunk()
 
         # Prefer configured device or PulseAudio on Linux
@@ -174,7 +180,7 @@ class AudioRecorder:
     def _open_new_chunk(self):
         self._chunk_index += 1
         chunk_name = f"chunk_{self._chunk_index:04d}.wav"
-        chunk_path = self.temp_dir / chunk_name
+        chunk_path = self._chunk_dir / chunk_name
         self._chunk_paths.append(chunk_path)
         self._chunk_wave = wave.open(str(chunk_path), 'w')
         self._chunk_wave.setnchannels(self.channels)
@@ -196,12 +202,10 @@ class AudioRecorder:
                     with wave.open(str(p), 'r') as in_wf:
                         frames = in_wf.readframes(in_wf.getnframes())
                         out_wf.writeframes(frames)
-            # Cleanup chunks
-            for p in self._chunk_paths:
-                try:
-                    p.unlink()
-                except Exception:
-                    pass
+            # Cleanup chunks. On failure they are left in place, so the audio
+            # can still be recovered by hand.
+            shutil.rmtree(self._chunk_dir, ignore_errors=True)
+            self._chunk_dir = None
         except Exception as e:
             verr(f"[recorder] Failed to stitch chunks: {e}")
             raise
