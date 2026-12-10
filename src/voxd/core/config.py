@@ -41,6 +41,9 @@ DEFAULT_CONFIG = {
     "whisper_binary": "whisper.cpp/build/bin/whisper-cli",
     "whisper_model_path": "whisper.cpp/models/ggml-base.en.bin",
     "language": "en",
+    # Custom vocabulary: correct spelling -> list of ways Whisper mishears it.
+    # Spellings are hinted to Whisper; misheard forms are replaced afterwards.
+    "vocabulary": {},
 
     # --- Flux (VAD-driven continuous dictation) ------------------------------
     # Defaults are conservative and CPU-light; Flux VAD is built-in

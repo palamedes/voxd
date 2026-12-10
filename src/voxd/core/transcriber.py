@@ -5,10 +5,45 @@ import re
 from voxd.utils.libw import verbo, verr
 from voxd.paths import find_whisper_cli, find_base_model
 from voxd.utils.languages import normalize_lang_code, is_valid_lang
+from voxd.core.vocabulary import load_vocabulary, build_prompt, build_replacer
+
+# whisper.cpp annotates non-speech audio with tokens such as [BLANK_AUDIO],
+# [SOUND] or (silence) rather than returning nothing. Speech never transcribes
+# into these forms, so they are dropped and a recording that contains only them
+# yields an empty transcript.
+_NONSPEECH_BRACKET = re.compile(r"\[\s*\w[\w \-']*\s*\]")
+_NONSPEECH_PAREN = re.compile(
+    r"\(\s*(?:blank[ _]?audio|silence|silent|no (?:audio|speech|sound)|music|"
+    r"sound|sounds|noise|static|inaudible|unintelligible|laughter|laughs|"
+    r"applause|beep|clicking|typing|breathing|coughing|wind|"
+    r"[\w ]*music[\w ]*|[\w ]*noise[\w ]*)\s*\)",
+    re.IGNORECASE,
+)
+_SPEECHLESS = re.compile(r"^[\s\W_]*$")
+
+# Whisper reads the vocabulary prompt as text spoken just before the recording
+# and sometimes carries on from it, so the transcript opens with ", why do I"
+# rather than "Why do I". No dictation legitimately starts with this
+# punctuation. Hyphens, quotes, brackets and ¿/¡ are left alone.
+_LEADING_PUNCT = re.compile(r"^[\s,;:.…–—]+")
+
+
+def _drop_leading_punct(text: str) -> str:
+    """Remove punctuation dangling from a prompt continuation and restore the
+    capital it would have had. A first word with capitals of its own
+    ("iPhone") is left as it is."""
+    stripped = _LEADING_PUNCT.sub("", text)
+    if stripped == text:
+        return text
+    first = re.match(r"\w+", stripped)
+    if first and first.group().islower():
+        stripped = stripped[0].upper() + stripped[1:]
+    return stripped
 
 
 class WhisperTranscriber:
-    def __init__(self, model_path, binary_path, delete_input=True, language: str | None = None):
+    def __init__(self, model_path, binary_path, delete_input=True, language: str | None = None,
+                 vocabulary: dict | None = None):
         # --- Model path: try config, else auto-discover ---
         if model_path and Path(model_path).is_file():
             self.model_path = model_path
@@ -34,6 +69,18 @@ class WhisperTranscriber:
             verr(f"[transcriber] Invalid language '{language}', using 'en'")
             lang = "en"
         self.language = lang
+
+        # Custom vocabulary (see voxd.core.vocabulary). Read fresh from the
+        # config file when not given, so edits apply on the next recording.
+        if vocabulary is None:
+            try:
+                from voxd.core.config import AppConfig
+                vocabulary = AppConfig().data.get("vocabulary")
+            except Exception as e:
+                verr(f"[transcriber] Could not load vocabulary: {e}")
+        vocab = load_vocabulary(vocabulary)
+        self.prompt = build_prompt(vocab)
+        self._fix_vocabulary = build_replacer(vocab)
 
         # Warn if likely mismatch with an English-only model
         try:
@@ -64,6 +111,8 @@ class WhisperTranscriber:
             "-of", str(self.output_dir / audio_file.stem),
             "-otxt"  # <-- THIS is necessary to actually generate the .txt file
         ]
+        if self.prompt:
+            cmd += ["--prompt", self.prompt]
 
         verbo(f"[transcriber] Running command: {' '.join(cmd)}")
         result = subprocess.run(cmd, capture_output=True, text=True)
@@ -101,6 +150,16 @@ class WhisperTranscriber:
 
         # Strip timestamps like [00:00.000] or (00:00)
         tscript = re.sub(r"\[\d{2}:\d{2}[\.:]\d{3}\]|\(\d{2}:\d{2}\)", "", orig_tscript)
+        tscript = _NONSPEECH_BRACKET.sub(" ", tscript)
+        tscript = _NONSPEECH_PAREN.sub(" ", tscript)
         tscript = re.sub(r"\s+", " ", tscript).strip()
+        tscript = _drop_leading_punct(tscript)
+        if self._fix_vocabulary:
+            tscript = self._fix_vocabulary(tscript)
+
+        # Nothing but punctuation left over means the recording held no speech.
+        if _SPEECHLESS.match(tscript):
+            verbo("[transcriber] No speech detected; discarding empty transcript.")
+            return "", orig_tscript
 
         return tscript, orig_tscript

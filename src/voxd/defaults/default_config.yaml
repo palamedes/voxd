@@ -24,6 +24,12 @@ mic_autoset_level: 0.45
 whisper_binary: whisper.cpp/build/bin/whisper-cli
 whisper_model_path: whisper.cpp/models/ggml-base.en.bin
 language: en
+# Custom vocabulary for names/jargon Whisper guesses at: correct spelling ->
+# ways it gets misheard. Spellings are hinted to Whisper; misheard forms
+# are replaced after transcription (case-insensitive, whole words). Example:
+#   vocabulary:
+#     Ambiki: [embiki, enbaking]
+vocabulary: {}
 
 # --- Flux (VAD-driven continuous dictation) ---------------------------------
 flux_min_silence_ms: 500     # pause to finalize an utterance
