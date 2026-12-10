@@ -556,7 +556,7 @@ fi
 pip install -e .
 
 # Fix editable install .pth file if it's empty (hatchling bug workaround)
-PTH_FILE=".venv/lib/python3.12/site-packages/_voxd.pth"
+PTH_FILE="$($PY -c 'import site; print(site.getsitepackages()[0])')/_voxd.pth"
 if [[ -f "$PTH_FILE" && ! -s "$PTH_FILE" ]]; then
   echo "$PWD/src" > "$PTH_FILE"
   msg "Fixed editable install .pth file"

@@ -43,17 +43,13 @@ APPDIR="/opt/voxd"
 
 # Pick a Python >= 3.9 if available; attempt RPM install on openSUSE if too old
 pick_python() {
-  for c in python3.12 python3.11 python3.10 python3.9 python3 python; do
+  for c in python3 python python3.14 python3.13 python3.12 python3.11 python3.10 python3.9; do
     if command -v "$c" >/dev/null 2>&1; then
-      ver="$("$c" - <<'PY'
+      if "$c" - <<'PY' >/dev/null 2>&1
 import sys
-print(f"{sys.version_info.major}.{sys.version_info.minor}")
+raise SystemExit(0 if sys.version_info >= (3, 9) else 1)
 PY
-)"
-      case "$ver" in
-        3.9|3.10|3.11|3.12|3.13) echo "$c"; return 0 ;;
-        *) ;;
-      esac
+      then echo "$c"; return 0; fi
     fi
   done
   echo ""
