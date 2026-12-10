@@ -103,7 +103,17 @@ class VoxdTrayApp(QObject):
         self.menu.addAction(self.quit_action)
 
         self.tray.setContextMenu(self.menu)
+        # Left-click (or middle-click) on the tray icon toggles recording;
+        # right-click still opens the context menu.
+        self.tray.activated.connect(self._on_tray_activated)
         self.tray.show()
+
+    def _on_tray_activated(self, reason):
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.MiddleClick,
+        ):
+            self.toggle_recording()
 
     def set_status(self, text):
         if QApplication.instance().thread() != QThread.currentThread():
