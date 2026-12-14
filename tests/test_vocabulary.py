@@ -127,3 +127,32 @@ def test_transcriber_drops_punctuation_left_over_from_prompt(tmp_path, monkeypat
     text, _ = _transcriber(tmp_path, vocabulary=VOCAB).transcribe(str(audio))
 
     assert text == expected
+
+
+@pytest.mark.parametrize(
+    "whisper_out, expected",
+    [
+        # Subtitle-style speaker dashes Whisper adds to dictation
+        (
+            " - Yeah, she tested it and didn't find any issues,\n"
+            " but still I always like to have other people look.\n"
+            " And yeah, I can join the call.\n",
+            "Yeah, she tested it and didn't find any issues, but still I always"
+            " like to have other people look. And yeah, I can join the call.",
+        ),
+        ("- yeah, sounds good\n", "Yeah, sounds good"),
+        (" Sounds good.\n - Talk soon.\n", "Sounds good. Talk soon."),
+        (" - Sure. - Okay, thanks.\n", "Sure. Okay, thanks."),
+        # Hyphens that belong to the words stay
+        ("-5 degrees outside\n", "-5 degrees outside"),
+        ("a well-known issue\n", "a well-known issue"),
+        ("pages 10 - 20\n", "pages 10 - 20"),
+    ],
+)
+def test_transcriber_drops_dialogue_dashes(tmp_path, monkeypatch, whisper_out, expected):
+    _fake_whisper(monkeypatch, whisper_out)
+    audio = tmp_path / "a.wav"; audio.write_bytes(b"\x00\x00")
+
+    text, _ = _transcriber(tmp_path).transcribe(str(audio))
+
+    assert text == expected

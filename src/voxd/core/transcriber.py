@@ -24,8 +24,18 @@ _SPEECHLESS = re.compile(r"^[\s\W_]*$")
 # Whisper reads the vocabulary prompt as text spoken just before the recording
 # and sometimes carries on from it, so the transcript opens with ", why do I"
 # rather than "Why do I". No dictation legitimately starts with this
-# punctuation. Hyphens, quotes, brackets and ¿/¡ are left alone.
-_LEADING_PUNCT = re.compile(r"^[\s,;:.…–—]+")
+# punctuation. A hyphen is dropped only when a space follows it (see
+# _DIALOGUE_DASH_LINE), so "-5 degrees" keeps its sign. Quotes, brackets and ¿/¡
+# are left alone.
+_LEADING_PUNCT = re.compile(r"^(?:[\s,;:.…–—]|-(?=\s))+")
+
+# Whisper learned from subtitles, where "- " marks a change of speaker, and
+# puts it in front of dictation too: " - Yeah, she tested it". It shows up at
+# the start of a segment (each segment is its own line of the .txt output) and
+# after the end of a sentence within one. A hyphen with no space after it, as
+# in "well-known" or "-5", is not touched.
+_DIALOGUE_DASH_LINE = re.compile(r"\n[ \t]*-[ \t]+")
+_DIALOGUE_DASH_MID = re.compile(r"(?<=[.?!]) - (?=\S)")
 
 
 def _drop_leading_punct(text: str) -> str:
@@ -152,7 +162,9 @@ class WhisperTranscriber:
         tscript = re.sub(r"\[\d{2}:\d{2}[\.:]\d{3}\]|\(\d{2}:\d{2}\)", "", orig_tscript)
         tscript = _NONSPEECH_BRACKET.sub(" ", tscript)
         tscript = _NONSPEECH_PAREN.sub(" ", tscript)
+        tscript = _DIALOGUE_DASH_LINE.sub("\n", tscript)
         tscript = re.sub(r"\s+", " ", tscript).strip()
+        tscript = _DIALOGUE_DASH_MID.sub(" ", tscript)
         tscript = _drop_leading_punct(tscript)
         if self._fix_vocabulary:
             tscript = self._fix_vocabulary(tscript)
